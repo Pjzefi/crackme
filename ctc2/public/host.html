@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crack the Code — Host</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--ink:#0E1526;--ink2:#16203A;--line:#27345C;--text:#F4F6FF;--muted:#8C9BC4;--yellow:#FFC83D;--teal:#4ADE9C;--red:#FF6B81;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px}
+.screen{display:none;width:100%;max-width:680px;flex-direction:column;align-items:center}
+.screen.active{display:flex}
+.topbar{width:100%;max-width:680px;display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.brand{font-size:15px;font-weight:800}.brand span{color:var(--yellow)}
+.pill{font-size:13px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 14px;display:none}
+h2{font-size:clamp(22px,4vw,32px);font-weight:900;text-align:center;margin-bottom:8px}
+.sub{color:var(--muted);font-size:13px;text-align:center;line-height:1.5;margin-bottom:18px}
+.box{background:var(--ink2);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin-bottom:12px;width:100%}
+.lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.seg button{flex:1;min-width:56px;background:transparent;border:1px solid var(--line);color:var(--text);font-weight:700;font-size:16px;border-radius:10px;padding:12px 8px;cursor:pointer;transition:border-color .15s,color .15s}
+.seg button.sel{border-color:var(--yellow);color:var(--yellow)}
+.btn{font-size:16px;font-weight:800;border:none;border-radius:12px;padding:14px;cursor:pointer;background:var(--yellow);color:var(--ink);width:100%;margin-bottom:8px;transition:opacity .15s,transform .1s}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.35;cursor:default}
+.btn.teal{background:var(--teal);color:var(--ink)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:14px;padding:11px}
+
+/* PIN */
+.pin-card{background:var(--text);color:var(--ink);border-radius:16px;padding:20px 36px;margin-bottom:10px;text-align:center;box-shadow:0 10px 36px rgba(0,0,0,.4);width:100%}
+.pin-card .plbl{font-size:12px;font-weight:700;letter-spacing:.14em;color:#5a6480}
+.pin-card .pin{font-size:clamp(56px,13vw,100px);font-weight:900;letter-spacing:.1em;line-height:1.1}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.chip{border-radius:999px;padding:7px 16px;font-weight:700;font-size:13px;background:var(--ink2);border:1px solid var(--line)}
+.chip.ready{border-color:var(--teal);color:var(--teal)}
+.chip.waiting{border-color:var(--line);color:var(--muted)}
+
+/* scoreboard */
+.sboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;width:100%;margin-bottom:12px}
+.sc{padding:12px;border-radius:10px;text-align:center}
+.scn{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.scv{font-size:24px;font-weight:800;color:var(--text)}
+.prog-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.prog-row:last-child{border-bottom:none}
+
+/* end */
+.wbox{border-radius:14px;padding:20px;text-align:center;margin-bottom:14px;width:100%}
+.trophy{font-size:3rem;display:block;margin-bottom:6px}
+.wtxt{font-size:26px;font-weight:900}
+.board{width:100%;display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.brow{display:flex;align-items:center;gap:12px;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.brow.gold{border-color:var(--yellow)}
+.brow .rnk{font-weight:700;color:var(--muted);width:26px;font-size:13px}
+.brow .bnm{flex:1;font-weight:700;font-size:14px}
+.brow .bpt{font-weight:700;color:var(--yellow);font-size:14px}
+
+.info{font-size:13px;color:var(--muted);text-align:center;margin:6px 0}
+.C0{color:#FFC83D}.C1{color:#4ADE9C}.C2{color:#FF6B81}.C3{color:#5BB8FF}.C4{color:#fb923c}.C5{color:#34d399}.C6{color:#f472b6}.C7{color:#60a5fa}
+.BG0{background:#2a2010;border:1.5px solid #FFC83D}.BG1{background:#0e2a25;border:1.5px solid #4ADE9C}
+.BG2{background:#2a1010;border:1.5px solid #FF6B81}.BG3{background:#1a1535;border:1.5px solid #5BB8FF}
+.BG4{background:#2a1a0a;border:1.5px solid #fb923c}.BG5{background:#0e2520;border:1.5px solid #34d399}
+.BG6{background:#2a1025;border:1.5px solid #f472b6}.BG7{background:#0e1a2a;border:1.5px solid #60a5fa}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">🕵️ Crack the <span>Code</span> · Host</div>
+  <div class="pill" id="topPin"></div>
+</div>
+
+<!-- SETUP -->
+<section class="screen active" id="scrSetup">
+  <h2>Set up your game</h2>
+  <p class="sub">Choose the code length. Students join on their phones,<br>enter their own name and set their own secret code!</p>
+  <div class="box">
+    <div class="lbl">Code length (digits per code)</div>
+    <div class="seg" id="segLen">
+      <button data-l="3">3</button>
+      <button data-l="4" class="sel">4</button>
+      <button data-l="5">5</button>
+      <button data-l="6">6</button>
+    </div>
+    <p class="info" style="text-align:left;margin-top:8px">Students will set their own codes when they join.</p>
+    <button class="btn" id="btnCreate" style="margin-top:16px">Create game →</button>
+    <a href="index.html"><button class="btn ghost" type="button">← Back</button></a>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section class="screen" id="scrLobby">
+  <div class="lbl" style="text-align:center;margin-bottom:4px">Game PIN — show this to students</div>
+  <div class="pin-card">
+    <div class="plbl">GAME PIN</div>
+    <div class="pin" id="pinDisplay">----</div>
+  </div>
+  <p class="info">Students open this website → <strong style="color:var(--teal)">Join a game</strong> → enter PIN + name + their secret code</p>
+  <div class="box">
+    <div class="lbl">Students (<span id="joinedCount">0</span> joined, <span id="readyCount">0</span> ready)</div>
+    <div class="chips" id="lobbyChips"></div>
+    <p class="info" id="lobbyStatus">Waiting for students to join...</p>
+    <button class="btn teal" id="btnStart" disabled style="margin-top:10px">Waiting for students...</button>
+    <button class="btn ghost" onclick="location.reload()">Cancel</button>
+  </div>
+</section>
+
+<!-- PLAYING -->
+<section class="screen" id="scrPlay">
+  <h2 style="margin-bottom:4px">Live Scores 🎮</h2>
+  <p class="sub">Keep this visible — students are guessing on their phones!</p>
+  <div class="sboard" id="hostSboard"></div>
+  <div class="box" style="padding:14px">
+    <div class="lbl">Progress</div>
+    <div id="hostProgress"></div>
+  </div>
+</section>
+
+<!-- END -->
+<section class="screen" id="scrEnd">
+  <div class="wbox" id="endWbox" style="background:#1a2a12">
+    <span class="trophy">🏆</span>
+    <div class="wtxt" id="endWtxt"></div>
+  </div>
+  <div class="board" id="endBoard"></div>
+  <button class="btn" onclick="location.reload()">New game →</button>
+</section>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const COLORS=['#FFC83D','#4ADE9C','#FF6B81','#5BB8FF','#fb923c','#34d399','#f472b6','#60a5fa'];
+const BKGS=['#2a2010','#0e2a25','#2a1010','#1a1535','#2a1a0a','#0e2520','#2a1025','#0e1a2a'];
+
+let socket=null, codeLen=4, players=[];
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+// seg
+$('segLen').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  [...$('segLen').children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+  codeLen=parseInt(b.dataset.l);
+});
+
+$('btnCreate').addEventListener('click',()=>{
+  $('btnCreate').disabled=true;
+  socket=io({timeout:30000,reconnectionAttempts:10,reconnectionDelay:1000});
+  $('btnCreate').textContent='Connecting... (may take 30s on first load)';
+  socket.on('connect',()=>{ $('btnCreate').textContent='Create game →'; });
+  socket.on('connect_error',()=>{
+    $('btnCreate').disabled=false;
+    $('btnCreate').textContent='Create game →';
+    alert("Can't connect. The server may be waking up — wait 30 seconds and try again.");
+  });
+  socket.on('host:created',({pin})=>{
+    $('pinDisplay').textContent=pin;
+    $('topPin').textContent='PIN '+pin;$('topPin').style.display='block';
+    show('scrLobby');
+  });
+  socket.on('host:playerJoined',({name})=>{
+    if(!players.find(p=>p.name===name)) players.push({name,ready:false,solved:false,guesses:0,targetName:''});
+    renderLobby();
+  });
+  socket.on('host:playerReady',({name})=>{
+    const p=players.find(x=>x.name===name);if(p) p.ready=true;
+    renderLobby();
+  });
+  socket.on('host:playerLeft',({name})=>{
+    players=players.filter(p=>p.name!==name);
+    renderLobby();
+  });
+  socket.on('host:gameStarted',({players:pl})=>{
+    players=pl;
+    renderHostPlay();
+    show('scrPlay');
+  });
+  socket.on('game:scores',({scores})=>{
+    scores.forEach(s=>{const p=players.find(x=>x.name===s.name);if(p){p.solved=s.solved;p.guesses=s.guesses;}});
+    renderHostPlay();
+  });
+  socket.on('game:over',({results})=>enterEnd(results));
+  socket.emit('host:create',{codeLen});
+});
+
+$('btnStart').addEventListener('click',()=>{
+  socket.emit('host:start');
+});
+
+function renderLobby(){
+  const joined=players.length;
+  const ready=players.filter(p=>p.ready).length;
+  $('joinedCount').textContent=joined;
+  $('readyCount').textContent=ready;
+  $('lobbyChips').innerHTML=players.map(p=>
+    `<div class="chip ${p.ready?'ready':'waiting'}">${p.ready?'✓ ':''} ${esc(p.name)}</div>`
+  ).join('');
+  const btn=$('btnStart');
+  if(joined>=2&&ready===joined){
+    btn.disabled=false;btn.textContent=`Start game (${joined} players) →`;
+  } else if(joined>=2){
+    btn.disabled=false;btn.textContent=`Start now (${ready}/${joined} ready) →`;
+  } else {
+    btn.disabled=true;btn.textContent=`Waiting for students...`;
+  }
+  $('lobbyStatus').textContent=ready===joined&&joined>=2
+    ?'All students ready! You can start now.'
+    :`${ready}/${joined} students have set their code.`;
+}
+
+function renderHostPlay(){
+  const sb=$('hostSboard');sb.innerHTML='';
+  players.forEach((p,i)=>{
+    const sc=document.createElement('div');sc.className=`sc BG${i%8}`;
+    sc.innerHTML=`<div class="scn C${i%8}">${esc(p.name)}</div><div class="scv">${p.solved?p.guesses+'✓':p.guesses}</div>`;
+    sb.appendChild(sc);
+  });
+  const prog=$('hostProgress');prog.innerHTML='';
+  players.forEach((p,i)=>{
+    const row=document.createElement('div');row.className='prog-row';
+    row.innerHTML=`<span style="padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700;background:${BKGS[i%8]};color:${COLORS[i%8]};border:1.5px solid ${COLORS[i%8]}">${esc(p.name)}</span>
+      <span style="font-size:13px;color:var(--muted)">${p.solved?`Cracked it in ${p.guesses} guess${p.guesses!==1?'es':''}! 🎉`:`${p.guesses} guess${p.guesses!==1?'es':''}...`}</span>`;
+    prog.appendChild(row);
+  });
+}
+
+function enterEnd(results){
+  show('scrEnd');
+  $('endWtxt').textContent=results[0]?results[0].name+' wins! 🏆':'Game over!';
+  $('endWtxt').style.color=COLORS[players.findIndex(p=>p.name===results[0]?.name)%8]||'#FFC83D';
+  $('endBoard').innerHTML=results.map((p,i)=>{
+    const idx=players.findIndex(x=>x.name===p.name);
+    return `<div class="brow ${i===0?'gold':''}">
+      <span class="rnk">${i+1}</span>
+      <span class="bnm" style="color:${COLORS[idx%8]}">${i===0?'🏆 ':''}${esc(p.name)}</span>
+      <span class="bpt">${p.guesses} guess${p.guesses!==1?'es':''}</span>
+    </div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>

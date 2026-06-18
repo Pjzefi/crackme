@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crack the Code — Play</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--ink:#0E1526;--ink2:#16203A;--line:#27345C;--text:#F4F6FF;--muted:#8C9BC4;--yellow:#FFC83D;--teal:#4ADE9C;--red:#FF6B81;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px}
+.screen{display:none;width:100%;max-width:460px;flex-direction:column;align-items:center}
+.screen.active{display:flex}
+.brand{font-size:14px;font-weight:800;margin-bottom:18px;align-self:flex-start}.brand span{color:var(--yellow)}
+h2{font-size:clamp(20px,5vw,28px);font-weight:900;text-align:center;margin-bottom:8px}
+.sub{color:var(--muted);font-size:13px;text-align:center;line-height:1.5;margin-bottom:14px}
+.box{background:var(--ink2);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:10px;width:100%}
+.lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px}
+input[type=text]{width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0a1020;color:var(--text);font-size:15px;outline:none;margin-bottom:10px;font-family:inherit}
+input[type=text]:focus{border-color:var(--yellow)}
+input::placeholder{color:#3a4a6a}
+.btn{font-size:16px;font-weight:800;border:none;border-radius:12px;padding:14px;cursor:pointer;background:var(--yellow);color:var(--ink);width:100%;margin-bottom:8px;transition:transform .1s}
+.btn:active{transform:scale(.98)}
+.btn.teal{background:var(--teal);color:var(--ink)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);font-size:14px;padding:11px}
+
+/* code boxes */
+.coderow{display:flex;gap:8px;justify-content:center;margin:12px 0;flex-wrap:wrap}
+.cbox{width:52px;height:60px;border-radius:10px;border:1px solid var(--line);background:#0a1020;color:var(--text);font-size:26px;font-weight:700;text-align:center;outline:none}
+.cbox:focus{border-color:var(--yellow)}
+
+/* waiting */
+.big-icon{font-size:3.5rem;margin:16px 0 10px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.chip{border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;background:var(--ink2);border:1px solid var(--line)}
+.chip.ready{border-color:var(--teal);color:var(--teal)}
+
+/* play */
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:10px;width:100%}
+.ld{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
+.sboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;width:100%;margin-bottom:10px}
+.sc{padding:10px;border-radius:10px;text-align:center}
+.scn{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.scv{font-size:20px;font-weight:800;color:var(--text)}
+.hist{max-height:180px;overflow-y:auto;margin-bottom:10px;width:100%}
+.hrow{display:flex;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid var(--line)}
+.hd{width:22px;height:26px;border-radius:5px;background:var(--ink2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.dots{display:flex;gap:4px;margin-left:6px}
+.dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);background:var(--ink2)}
+.dot.c{background:var(--teal);border-color:var(--teal)}
+.dot.p{background:var(--yellow);border-color:var(--yellow)}
+.dot.a{background:#4a5a7a;border-color:#4a5a7a}
+.grow{display:flex;gap:6px;align-items:center;margin-bottom:10px;width:100%}
+.gb{width:44px;height:50px;border-radius:10px;border:1px solid var(--line);background:#0a1020;color:var(--text);font-size:20px;font-weight:700;text-align:center;outline:none}
+.gb:focus{border-color:var(--teal)}
+.chkbtn{padding:11px 14px;border-radius:10px;border:none;background:var(--teal);color:var(--ink);font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0}
+.prog-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.prog-row:last-child{border-bottom:none}
+
+/* end */
+.wbox{border-radius:14px;padding:20px;text-align:center;margin-bottom:12px;width:100%}
+.trophy{font-size:3rem;display:block;margin-bottom:6px}
+.wtxt{font-size:24px;font-weight:900}
+.board{width:100%;display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.brow{display:flex;align-items:center;gap:10px;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.brow.gold{border-color:var(--yellow)}
+.brow .rnk{font-weight:700;color:var(--muted);width:24px;font-size:13px}
+.brow .bnm{flex:1;font-weight:700;font-size:14px}
+.brow .bpt{font-weight:700;color:var(--yellow);font-size:14px}
+
+.err{font-size:13px;color:var(--red);background:#2a1010;border-radius:8px;padding:8px 12px;margin-bottom:8px;display:none;width:100%}
+.info{font-size:13px;color:var(--muted);text-align:center;margin:6px 0}
+
+.C0{color:#FFC83D}.C1{color:#4ADE9C}.C2{color:#FF6B81}.C3{color:#5BB8FF}.C4{color:#fb923c}.C5{color:#34d399}.C6{color:#f472b6}.C7{color:#60a5fa}
+.BG0{background:#2a2010;border:1.5px solid #FFC83D}.BG1{background:#0e2a25;border:1.5px solid #4ADE9C}
+.BG2{background:#2a1010;border:1.5px solid #FF6B81}.BG3{background:#1a1535;border:1.5px solid #5BB8FF}
+.BG4{background:#2a1a0a;border:1.5px solid #fb923c}.BG5{background:#0e2520;border:1.5px solid #34d399}
+.BG6{background:#2a1025;border:1.5px solid #f472b6}.BG7{background:#0e1a2a;border:1.5px solid #60a5fa}
+</style>
+</head>
+<body>
+
+<div class="brand">🕵️ Crack the <span>Code</span></div>
+
+<!-- STEP 1: JOIN -->
+<section class="screen active" id="scrJoin">
+  <h2>Join a game</h2>
+  <p class="sub">Enter the PIN from your teacher's screen and your name.</p>
+  <div class="box">
+    <div class="lbl">Game PIN</div>
+    <input type="text" id="inpPin" placeholder="4-digit PIN" maxlength="4"
+      style="letter-spacing:12px;font-size:30px;text-align:center;font-weight:800"
+      oninput="this.value=this.value.replace(/\D/g,'')">
+    <div class="lbl">Your name</div>
+    <input type="text" id="inpName" placeholder="Your name" maxlength="16">
+    <div id="joinErr" class="err"></div>
+    <button class="btn teal" onclick="joinGame()">Join →</button>
+    <a href="index.html"><button class="btn ghost" type="button">← Back</button></a>
+  </div>
+</section>
+
+<!-- STEP 2: SET SECRET CODE -->
+<section class="screen" id="scrSetCode">
+  <h2>Set your secret code</h2>
+  <p class="sub">Enter your <span id="codeLenTxt">4</span>-digit secret code.<br>Other players will try to crack it!</p>
+  <div class="box">
+    <div class="lbl">Your secret code</div>
+    <div class="coderow" id="codeInputs"></div>
+    <div id="codeErr" class="err"></div>
+    <button class="btn" onclick="submitCode()">Lock in my code 🔒</button>
+  </div>
+</section>
+
+<!-- STEP 3: WAITING -->
+<section class="screen" id="scrWaiting">
+  <div class="big-icon">⏳</div>
+  <h2>Code locked in!</h2>
+  <p class="sub">Waiting for everyone to set their codes<br>and for the teacher to start...</p>
+  <div class="chips" id="waitChips"></div>
+  <button class="btn ghost" style="margin-top:16px" onclick="location.reload()">Leave</button>
+</section>
+
+<!-- STEP 4: PLAY -->
+<section class="screen" id="scrPlay">
+  <div class="legend" style="width:100%">
+    <span><span class="ld" style="background:var(--teal)"></span>Right digit & spot</span>
+    <span><span class="ld" style="background:var(--yellow)"></span>Right digit, wrong spot</span>
+    <span><span class="ld" style="background:#4a5a7a"></span>Not in code</span>
+  </div>
+  <div class="sboard" id="sboard"></div>
+  <div class="box" style="padding:14px;width:100%">
+    <div class="lbl">Cracking: <span id="myTargetName" style="color:var(--teal)"></span>'s code</div>
+    <div class="hist" id="myHist"></div>
+    <div class="grow" id="guessRow">
+      <div style="display:flex;gap:5px" id="guessInputs"></div>
+      <button class="chkbtn" onclick="submitGuess()">Check ✓</button>
+    </div>
+    <p id="playMsg" class="info"></p>
+  </div>
+  <div class="box" style="padding:14px;width:100%;margin-top:0">
+    <div class="lbl">Other players</div>
+    <div id="othersList"></div>
+  </div>
+</section>
+
+<!-- STEP 5: SOLVED (waiting) -->
+<section class="screen" id="scrSolved">
+  <div class="big-icon">🎉</div>
+  <h2 id="solvedTitle">You cracked it!</h2>
+  <p class="sub">Waiting for others to finish...</p>
+  <div class="sboard" id="solvedSboard" style="margin-top:14px"></div>
+</section>
+
+<!-- STEP 6: END -->
+<section class="screen" id="scrEnd">
+  <div class="wbox" id="endWbox">
+    <span class="trophy" id="endTrophy">🏆</span>
+    <div class="wtxt" id="endWtxt"></div>
+  </div>
+  <div class="board" id="endBoard"></div>
+  <button class="btn" onclick="location.reload()">Play again →</button>
+  <a href="index.html"><button class="btn ghost" type="button">Home</button></a>
+</section>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const COLORS=['#FFC83D','#4ADE9C','#FF6B81','#5BB8FF','#fb923c','#34d399','#f472b6','#60a5fa'];
+const BKGS=['#2a2010','#0e2a25','#2a1010','#1a1535','#2a1a0a','#0e2520','#2a1025','#0e1a2a'];
+
+let socket=null, myName='', myTargetName='', codeLen=4;
+let allPlayers=[], myHistory=[], myGuesses=0, mySolved=false;
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function showErr(id,msg){const el=$(id);el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',5000)}
+
+// ── JOIN ──────────────────────────────────────────────────────────────────────
+function joinGame(){
+  const pin=($('inpPin').value||'').trim();
+  const name=($('inpName').value||'').trim();
+  if(pin.length!==4){showErr('joinErr','Enter the 4-digit PIN');return}
+  if(!name){showErr('joinErr','Enter your name');return}
+  myName=name;
+  socket=io({timeout:30000,reconnectionAttempts:10,reconnectionDelay:1500});
+  showErr('joinErr','Connecting to server... this may take up to 30 seconds on first load.');
+  socket.on('connect',()=>{ $('joinErr').style.display='none'; });
+  socket.on('connect_error',()=>showErr('joinErr',"Server is waking up — please wait 30 seconds and tap Join again."));
+  socket.on('player:error',({reason})=>{
+    if(reason==='notfound') showErr('joinErr','Room not found. Check the PIN.');
+    else if(reason==='started') showErr('joinErr','Game already started.');
+    else if(reason==='dupname') showErr('joinErr','That name is already taken. Try a different name.');
+    else showErr('joinErr','Could not join: '+reason);
+  });
+  socket.on('player:joined',({name:n, codeLen:cl})=>{
+    myName=n; codeLen=cl;
+    $('codeLenTxt').textContent=cl;
+    buildCodeInputs(cl);
+    show('scrSetCode');
+    setTimeout(()=>{const c=$('ci0');if(c)c.focus()},150);
+  });
+  socket.on('room:players',({players})=>{
+    const chips=$('waitChips');chips.innerHTML='';
+    players.forEach(p=>{
+      const c=document.createElement('div');c.className=`chip ${p.ready?'ready':''}`;
+      c.textContent=(p.ready?'✓ ':'')+p.name;chips.appendChild(c);
+    });
+  });
+  socket.on('player:codeSet',()=>{ show('scrWaiting'); });
+  socket.on('game:start',({targetName,players})=>{
+    myTargetName=targetName; allPlayers=players;
+    $('myTargetName').textContent=targetName;
+    buildGuessInputs(codeLen);
+    renderSboard();
+    show('scrPlay');
+    setTimeout(()=>{const g=$('gi0');if(g)g.focus()},200);
+  });
+  socket.on('game:guessResult',({guess,feedback,solved,guesses})=>{
+    myGuesses=guesses; mySolved=solved;
+    myHistory.push({guess,fb:feedback});
+    renderHist();
+    renderSboard();
+    if(solved){
+      $('solvedTitle').textContent=`You cracked it in ${guesses} guess${guesses!==1?'es':''}! 🎉`;
+      renderSolvedSboard();
+      show('scrSolved');
+    }
+  });
+  socket.on('game:scores',({scores})=>{
+    allPlayers=scores;
+    const sid=document.querySelector('.screen.active')?.id;
+    if(sid==='scrPlay') renderSboard();
+    if(sid==='scrSolved') renderSolvedSboard();
+  });
+  socket.on('game:over',({results})=>enterEnd(results));
+  socket.on('player:msg',data=>{ if(data.type==='hostLeft'){alert('Host disconnected.');location.reload();} });
+  socket.emit('player:join',{pin,name});
+}
+
+// ── SET CODE ──────────────────────────────────────────────────────────────────
+function buildCodeInputs(len){
+  const cont=$('codeInputs');cont.innerHTML='';
+  for(let i=0;i<len;i++){
+    const inp=document.createElement('input');
+    inp.className='cbox';inp.maxLength=1;inp.type='password';inp.inputMode='numeric';inp.id='ci'+i;
+    inp.oninput=e=>{e.target.value=e.target.value.replace(/\D/,'');if(e.target.value&&i<len-1)$('ci'+(i+1)).focus()};
+    inp.onkeydown=e=>{if(e.key==='Backspace'&&!e.target.value&&i>0)$('ci'+(i-1)).focus()};
+    cont.appendChild(inp);
+  }
+}
+
+function submitCode(){
+  let code='';for(let i=0;i<codeLen;i++)code+=($('ci'+i).value||'');
+  if(code.length<codeLen){showErr('codeErr',`Enter all ${codeLen} digits`);return}
+  socket.emit('player:setCode',{code});
+}
+
+// ── PLAY ──────────────────────────────────────────────────────────────────────
+function buildGuessInputs(len){
+  const cont=$('guessInputs');cont.innerHTML='';
+  for(let i=0;i<len;i++){
+    const inp=document.createElement('input');
+    inp.className='gb';inp.maxLength=1;inp.inputMode='numeric';inp.id='gi'+i;
+    inp.oninput=e=>{e.target.value=e.target.value.replace(/\D/,'');if(e.target.value&&i<len-1)$('gi'+(i+1)).focus()};
+    inp.onkeydown=e=>{if(e.key==='Backspace'&&!e.target.value&&i>0)$('gi'+(i-1)).focus();if(e.key==='Enter')submitGuess()};
+    cont.appendChild(inp);
+  }
+}
+
+function renderSboard(){
+  const sb=$('sboard');sb.innerHTML='';
+  allPlayers.forEach((p,i)=>{
+    const sc=document.createElement('div');sc.className=`sc BG${i%8}`;
+    sc.innerHTML=`<div class="scn C${i%8}">${p.name===myName?'★ ':''}${esc(p.name)}</div><div class="scv">${p.solved?p.guesses+'✓':p.guesses}</div>`;
+    sb.appendChild(sc);
+  });
+  const ol=$('othersList');ol.innerHTML='';
+  allPlayers.filter(p=>p.name!==myName).forEach((p,i)=>{
+    const idx=allPlayers.indexOf(p);
+    const row=document.createElement('div');row.className='prog-row';
+    row.innerHTML=`<span style="padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;background:${BKGS[idx%8]};color:${COLORS[idx%8]};border:1.5px solid ${COLORS[idx%8]}">${esc(p.name)}</span>
+      <span style="font-size:12px;color:var(--muted)">${p.solved?`Cracked it in ${p.guesses} guess${p.guesses!==1?'es':''}! 🎉`:`${p.guesses} guess${p.guesses!==1?'es':''}...`}</span>`;
+    ol.appendChild(row);
+  });
+}
+
+function renderSolvedSboard(){
+  const sb=$('solvedSboard');sb.innerHTML='';
+  allPlayers.forEach((p,i)=>{
+    const sc=document.createElement('div');sc.className=`sc BG${i%8}`;
+    sc.innerHTML=`<div class="scn C${i%8}">${esc(p.name)}</div><div class="scv">${p.solved?p.guesses+'✓':p.guesses}</div>`;
+    sb.appendChild(sc);
+  });
+}
+
+function renderHist(){
+  const hist=$('myHist');hist.innerHTML='';
+  myHistory.forEach(({guess,fb})=>{
+    const row=document.createElement('div');row.className='hrow';
+    const nd=document.createElement('div');nd.style='display:flex;gap:4px';
+    guess.split('').forEach(d=>{const el=document.createElement('div');el.className='hd';el.textContent=d;nd.appendChild(el)});
+    const dd=document.createElement('div');dd.className='dots';
+    fb.forEach(f=>{const dot=document.createElement('div');dot.className='dot '+f[0];dd.appendChild(dot)});
+    row.appendChild(nd);row.appendChild(dd);hist.appendChild(row);
+  });
+  hist.scrollTop=hist.scrollHeight;
+}
+
+function submitGuess(){
+  let guess='';for(let i=0;i<codeLen;i++)guess+=($('gi'+i).value||'');
+  if(guess.length<codeLen)return;
+  for(let i=0;i<codeLen;i++){const g=$('gi'+i);if(g)g.value=''}
+  setTimeout(()=>{const g=$('gi0');if(g)g.focus()},50);
+  socket.emit('player:guess',{guess});
+}
+
+function enterEnd(results){
+  show('scrEnd');
+  const isMe=results[0]&&results[0].name===myName;
+  $('endWbox').style.background=isMe?'#1a2a12':'#1a2340';
+  $('endTrophy').textContent=isMe?'🏆':'🎉';
+  $('endWtxt').textContent=results[0]?(isMe?'You win! 🏆':results[0].name+' wins!'):'Game over!';
+  $('endWtxt').style.color=isMe?'#4ADE9C':'#FFC83D';
+  $('endBoard').innerHTML=results.map((p,i)=>{
+    const idx=allPlayers.findIndex(x=>x.name===p.name);
+    return `<div class="brow ${i===0?'gold':''}">
+      <span class="rnk">${i+1}</span>
+      <span class="bnm" style="color:${COLORS[idx%8]||'#fff'}">${i===0?'🏆 ':''}${esc(p.name)}</span>
+      <span class="bpt">${p.guesses} guess${p.guesses!==1?'es':''}</span>
+    </div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
